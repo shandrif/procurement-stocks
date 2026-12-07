@@ -1,5 +1,6 @@
 import { unlock, remember, recall, forget, loadAll, WrongLogin } from './vault.js';
 import { sparkline, lineChart } from './charts.js';
+import { createFluid } from './fluid.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const fmt = new Intl.NumberFormat('en-US');
@@ -49,6 +50,7 @@ function showLogin() {
   $('#login').classList.remove('is-leaving');
   $('#login').hidden = false;
   finishBoot();
+  startFluid();
   setTimeout(() => $('#login-user').focus(), 50);
 }
 
@@ -71,6 +73,7 @@ $('#login-form').addEventListener('submit', async (ev) => {
     remember(key, $('#login-remember').checked);
     $('#login').classList.add('is-leaving');
     await new Promise((r) => setTimeout(r, reduceMotion() ? 0 : 480));
+    stopFluid();
     await start(key);
     $('#app').classList.add('is-entering');
     setTimeout(() => $('#app').classList.remove('is-entering'), 900);
@@ -107,6 +110,48 @@ function wiggle() {
   m.classList.remove('is-wiggle'); void m.offsetWidth; m.classList.add('is-wiggle');
 }
 $('.login-mark').addEventListener('click', wiggle);
+
+/* Fluid ink trail behind the login card (mouse only, off for reduced motion).
+   The WebGL context exists only while the login screen is showing. */
+let fluid = null;
+const FLUID_KEY = 'hm-fluid';
+const fluidWanted = () => { try { return localStorage.getItem(FLUID_KEY) !== 'off'; } catch { return true; } };
+const fluidPossible = () => matchMedia('(hover: hover) and (pointer: fine)').matches && !reduceMotion();
+function startFluid() {
+  const sw = $('#fluid-switch');
+  sw.hidden = !fluidPossible();
+  $('#fluid-toggle').checked = fluidWanted();
+  if (fluid || !fluidPossible() || !fluidWanted()) return;
+  // A fresh canvas each time: a canvas keeps its (possibly lost) context for life.
+  const canvas = document.createElement('canvas');
+  canvas.className = 'fluid-canvas';
+  canvas.setAttribute('aria-hidden', 'true');
+  $('#clay-scene').after(canvas);
+  try {
+    fluid = createFluid(canvas, {
+      densityDissipation: 3.5, velocityDissipation: 2, pressure: 0.1,
+      curl: 3, splatRadius: 0.2, splatForce: 6000, transparent: true,
+      onSlow: () => { stopFluid(); $('#fluid-switch').hidden = true; },
+    });
+  } catch (e) { console.warn(e); fluid = null; }
+  if (!fluid) { canvas.remove(); sw.hidden = true; return; }
+  fluid.canvas = canvas;
+  requestAnimationFrame(() => canvas.classList.add('is-on'));
+}
+function stopFluid() {
+  if (!fluid) return;
+  const f = fluid; fluid = null;
+  f.canvas.classList.remove('is-on');
+  setTimeout(() => { f.destroy(); f.canvas.remove(); }, 320); // fade out first
+}
+$('#fluid-toggle').addEventListener('change', (e) => {
+  try { localStorage.setItem(FLUID_KEY, e.target.checked ? 'on' : 'off'); } catch {}
+  if (e.target.checked) startFluid(); else stopFluid();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!fluid) return;
+  if (document.hidden) fluid.pause(); else fluid.resume();
+});
 
 $('#btn-logout').addEventListener('click', () => {
   forget();

@@ -679,6 +679,39 @@ thead th { background: var(--clay-sunk); }
   transform: translate3d(calc((var(--d) - 1.8) * 120px), calc(var(--d) * -60px), 0) scale(1.2); }
 @keyframes card-out { 30% { transform: scale(1.03); } to { opacity: 0; transform: translateY(-24px) scale(0.92); } }
 
+/* Fluid ink trail: above the clay shapes, below the card */
+.fluid-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0;
+  pointer-events: none; opacity: 0; transition: opacity 300ms var(--ease-out);
+}
+.fluid-canvas.is-on { opacity: 1; }
+.login-card { z-index: 1; }
+.fluid-switch {
+  position: absolute; right: 20px; bottom: 20px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 8px 14px 8px 10px; border-radius: 999px;
+  background: var(--surface); box-shadow: var(--clay-sm);
+  font-size: var(--fs-sm); color: var(--ink-2); cursor: pointer; user-select: none;
+  animation: rise 520ms var(--ease-out) 600ms both;
+}
+.fluid-switch[hidden] { display: none; }
+.fluid-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.fluid-track {
+  position: relative; width: 36px; height: 20px; border-radius: 999px;
+  background: var(--line-strong); box-shadow: var(--clay-in);
+  transition: background-color 200ms var(--ease-out);
+}
+.fluid-thumb {
+  position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+  transition: transform 260ms var(--ease-spring);
+}
+.fluid-switch input:checked + .fluid-track { background: var(--teal, #84C6B2); }
+.fluid-switch input:checked + .fluid-track .fluid-thumb { transform: translateX(16px); }
+.fluid-switch input:focus-visible + .fluid-track { outline: 2px solid var(--ink); outline-offset: 2px; }
+.fluid-switch:active .fluid-thumb { scale: 0.9; }
+.login.is-leaving .fluid-switch { opacity: 0; transition: opacity 200ms var(--ease-out); }
+
 /* App enters after login */
 .app.is-entering .page > * { animation: rise 520ms var(--ease-out) both; }
 
